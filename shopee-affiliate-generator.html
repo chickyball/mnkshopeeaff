@@ -125,7 +125,7 @@
   <label for="subId">Sub ID (ไม่บังคับ — ใช้ติดตามว่าลิงก์มาจากไหน)</label>
   <input type="text" id="subId" placeholder="เช่น facebook, ig-story, tiktok">
 
-  <div class="error" id="errorMsg">กรุณาวางลิงก์ Shopee ที่ถูกต้อง (ต้องขึ้นต้นด้วย shopee.co.th)</div>
+  <div class="error" id="errorMsg">กรุณาวางลิงก์ Shopee ที่ถูกต้อง (เช่น shopee.co.th/... หรือ th.shp.ee/...)</div>
 
   <button id="generateBtn">สร้างลิงก์ Affiliate</button>
 
@@ -160,7 +160,7 @@
     errorMsg.classList.remove('show');
     resultBox.classList.remove('show');
 
-    if (!raw || !/shopee\.co\.th/i.test(raw)) {
+    if (!raw || !/(shopee\.co\.th|shp\.ee)/i.test(raw)) {
       errorMsg.classList.add('show');
       return;
     }
