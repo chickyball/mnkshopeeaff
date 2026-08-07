@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>สร้างลิงก์ Shopee Affiliate</title>
+<style>
+  :root{
+    --orange:#ee4d2d;
+    --orange-dark:#d73211;
+    --bg:#f5f5f5;
+    --text:#222;
+    --muted:#777;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Sarabun",sans-serif;
+    background:var(--bg);
+    color:var(--text);
+    display:flex;
+    justify-content:center;
+    padding:24px 16px;
+  }
+  .card{
+    background:#fff;
+    border-radius:16px;
+    box-shadow:0 4px 20px rgba(0,0,0,.08);
+    width:100%;
+    max-width:480px;
+    padding:28px 24px 32px;
+  }
+  h1{
+    font-size:20px;
+    margin:0 0 4px;
+    color:var(--orange-dark);
+  }
+  p.sub{
+    margin:0 0 24px;
+    color:var(--muted);
+    font-size:14px;
+    line-height:1.5;
+  }
+  label{
+    display:block;
+    font-size:13px;
+    font-weight:600;
+    margin:16px 0 6px;
+    color:var(--text);
+  }
+  input[type=text]{
+    width:100%;
+    padding:12px 14px;
+    border:1px solid #ddd;
+    border-radius:10px;
+    font-size:15px;
+    outline:none;
+    transition:border .15s;
+  }
+  input[type=text]:focus{
+    border-color:var(--orange);
+  }
+  button{
+    width:100%;
+    margin-top:22px;
+    padding:14px;
+    border:none;
+    border-radius:10px;
+    background:var(--orange);
+    color:#fff;
+    font-size:16px;
+    font-weight:700;
+    cursor:pointer;
+    transition:background .15s;
+  }
+  button:hover{background:var(--orange-dark)}
+  button:disabled{background:#ccc;cursor:not-allowed}
+  .result{
+    margin-top:20px;
+    display:none;
+  }
+  .result.show{display:block}
+  .link-box{
+    display:flex;
+    gap:8px;
+    align-items:center;
+  }
+  .link-box input{
+    flex:1;
+    background:#fafafa;
+    font-size:13px;
+    color:#333;
+  }
+  .copy-btn{
+    width:auto;
+    margin:0;
+    padding:12px 16px;
+    font-size:14px;
+    white-space:nowrap;
+  }
+  .hint{
+    font-size:12px;
+    color:var(--muted);
+    margin-top:8px;
+    line-height:1.5;
+  }
+  .error{
+    color:#c0392b;
+    font-size:13px;
+    margin-top:8px;
+    display:none;
+  }
+  .error.show{display:block}
+</style>
+</head>
+<body>
+
+<div class="card">
+  <h1>🛍️ สร้างลิงก์ Shopee Affiliate</h1>
+  <p class="sub">วางลิงก์สินค้า Shopee ของคุณด้านล่าง แล้วกดสร้าง ระบบจะแปลงเป็นลิงก์ affiliate ให้อัตโนมัติ</p>
+
+  <label for="productUrl">ลิงก์สินค้า Shopee</label>
+  <input type="text" id="productUrl" placeholder="วางลิงก์สินค้า Shopee ที่นี่ เช่น https://shopee.co.th/...">
+
+  <label for="subId">Sub ID (ไม่บังคับ — ใช้ติดตามว่าลิงก์มาจากไหน)</label>
+  <input type="text" id="subId" placeholder="เช่น facebook, ig-story, tiktok">
+
+  <div class="error" id="errorMsg">กรุณาวางลิงก์ Shopee ที่ถูกต้อง (ต้องขึ้นต้นด้วย shopee.co.th)</div>
+
+  <button id="generateBtn">สร้างลิงก์ Affiliate</button>
+
+  <div class="result" id="resultBox">
+    <label>ลิงก์ Affiliate ของคุณ</label>
+    <div class="link-box">
+      <input type="text" id="resultLink" readonly>
+      <button class="copy-btn" id="copyBtn">คัดลอก</button>
+    </div>
+    <div class="hint">แชร์ลิงก์นี้ให้ผู้ติดตามของคุณได้เลย เมื่อมีคนกดซื้อผ่านลิงก์นี้ คุณจะได้รับค่าคอมมิชชั่น</div>
+  </div>
+</div>
+
+<script>
+  // ⚠️ IMPORTANT: replace this with YOUR OWN Shopee Affiliate ID
+  // Find it in your Shopee Affiliate Portal (affiliate.shopee.co.th) under
+  // "Custom Link" — it's the numeric ID shown in links you generate there.
+  const AFFILIATE_ID = "15300180001";
+
+  // Shopee's documented short-link redirect domain for Thailand
+  const REDIRECT_DOMAIN = "s.shopee.co.th";
+
+  const urlInput = document.getElementById('productUrl');
+  const subIdInput = document.getElementById('subId');
+  const errorMsg = document.getElementById('errorMsg');
+  const resultBox = document.getElementById('resultBox');
+  const resultLink = document.getElementById('resultLink');
+  const copyBtn = document.getElementById('copyBtn');
+
+  document.getElementById('generateBtn').addEventListener('click', () => {
+    const raw = urlInput.value.trim();
+    errorMsg.classList.remove('show');
+    resultBox.classList.remove('show');
+
+    if (!raw || !/shopee\.co\.th/i.test(raw)) {
+      errorMsg.classList.add('show');
+      return;
+    }
+
+    let destination = raw;
+    try {
+      // normalize (adds https:// if missing, validates it's a real URL)
+      if (!/^https?:\/\//i.test(destination)) {
+        destination = "https://" + destination;
+      }
+      new URL(destination);
+    } catch (e) {
+      errorMsg.textContent = "ลิงก์ไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง";
+      errorMsg.classList.add('show');
+      return;
+    }
+
+    const encodedDestination = encodeURIComponent(destination);
+    const subId = subIdInput.value.trim();
+
+    let affLink = `https://${REDIRECT_DOMAIN}/an_redir?origin_link=${encodedDestination}&affiliate_id=${AFFILIATE_ID}`;
+    if (subId) {
+      affLink += `&sub_id=${encodeURIComponent(subId)}`;
+    }
+
+    resultLink.value = affLink;
+    resultBox.classList.add('show');
+  });
+
+  copyBtn.addEventListener('click', () => {
+    resultLink.select();
+    resultLink.setSelectionRange(0, 99999);
+    navigator.clipboard.writeText(resultLink.value).then(() => {
+      copyBtn.textContent = "คัดลอกแล้ว ✓";
+      setTimeout(() => copyBtn.textContent = "คัดลอก", 1500);
+    });
+  });
+</script>
+
+</body>
+</html>
