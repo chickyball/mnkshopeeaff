@@ -98,6 +98,21 @@
     font-size:14px;
     white-space:nowrap;
   }
+  .open-btn{
+    display:block;
+    text-align:center;
+    width:100%;
+    padding:14px;
+    border-radius:10px;
+    background:var(--orange);
+    color:#fff;
+    font-size:16px;
+    font-weight:700;
+    text-decoration:none;
+    box-sizing:border-box;
+    margin-bottom:14px;
+  }
+  .open-btn:hover{background:var(--orange-dark)}
   .hint{
     font-size:12px;
     color:var(--muted);
@@ -131,11 +146,12 @@
 
   <div class="result" id="resultBox">
     <label>ลิงก์ Affiliate ของคุณ</label>
+    <a id="openLinkBtn" href="#" target="_blank" rel="noopener" class="open-btn">🛒 เปิดลิงก์ / ไปซื้อสินค้าเลย</a>
     <div class="link-box">
       <input type="text" id="resultLink" readonly>
       <button class="copy-btn" id="copyBtn">คัดลอก</button>
     </div>
-    <div class="hint">แชร์ลิงก์นี้ให้ผู้ติดตามของคุณได้เลย เมื่อมีคนกดซื้อผ่านลิงก์นี้ คุณจะได้รับค่าคอมมิชชั่น</div>
+    <div class="hint">กดปุ่มด้านบนเพื่อเปิดลิงก์ได้ทันที หรือคัดลอกไปแชร์ต่อให้ผู้ติดตามของคุณ เมื่อมีคนกดซื้อผ่านลิงก์นี้ คุณจะได้รับค่าคอมมิชชั่น</div>
   </div>
 </div>
 
@@ -154,23 +170,50 @@
   const resultBox = document.getElementById('resultBox');
   const resultLink = document.getElementById('resultLink');
   const copyBtn = document.getElementById('copyBtn');
+  const openLinkBtn = document.getElementById('openLinkBtn');
 
-  document.getElementById('generateBtn').addEventListener('click', () => {
+  const generateBtn = document.getElementById('generateBtn');
+
+  // Your own Cloudflare Worker that looks up where a shortened th.shp.ee
+  // link actually points (see resolve-worker.js). Replace with your real
+  // Worker URL after deploying — looks like:
+  // https://shopee-link-resolver.YOUR-SUBDOMAIN.workers.dev
+  const RESOLVER_ENDPOINT = "https://shopee-link-resolver.minikoong.workers.dev/";
+
+  async function resolveShortLink(shortUrl) {
+    const resp = await fetch(RESOLVER_ENDPOINT + "/?url=" + encodeURIComponent(shortUrl));
+    if (!resp.ok) throw new Error("resolver error");
+    const data = await resp.json();
+    if (!data || !data.finalUrl) throw new Error("could not resolve");
+    return data.finalUrl;
+  }
+
+  function buildAffiliateLink(destination) {
+    const encodedDestination = encodeURIComponent(destination);
+    const subId = subIdInput.value.trim();
+    let affLink = `https://${REDIRECT_DOMAIN}/an_redir?origin_link=${encodedDestination}&affiliate_id=${AFFILIATE_ID}`;
+    if (subId) {
+      affLink += `&sub_id=${encodeURIComponent(subId)}`;
+    }
+    return affLink;
+  }
+
+  generateBtn.addEventListener('click', async () => {
     const raw = urlInput.value.trim();
     errorMsg.classList.remove('show');
     resultBox.classList.remove('show');
 
     if (!raw || !/(shopee\.co\.th|shp\.ee)/i.test(raw)) {
+      errorMsg.textContent = "กรุณาวางลิงก์ Shopee ที่ถูกต้อง (เช่น shopee.co.th/... หรือ th.shp.ee/...)";
       errorMsg.classList.add('show');
       return;
     }
 
     let destination = raw;
+    if (!/^https?:\/\//i.test(destination)) {
+      destination = "https://" + destination;
+    }
     try {
-      // normalize (adds https:// if missing, validates it's a real URL)
-      if (!/^https?:\/\//i.test(destination)) {
-        destination = "https://" + destination;
-      }
       new URL(destination);
     } catch (e) {
       errorMsg.textContent = "ลิงก์ไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง";
@@ -178,15 +221,27 @@
       return;
     }
 
-    const encodedDestination = encodeURIComponent(destination);
-    const subId = subIdInput.value.trim();
+    const isShortLink = /shp\.ee/i.test(destination);
 
-    let affLink = `https://${REDIRECT_DOMAIN}/an_redir?origin_link=${encodedDestination}&affiliate_id=${AFFILIATE_ID}`;
-    if (subId) {
-      affLink += `&sub_id=${encodeURIComponent(subId)}`;
+    if (isShortLink) {
+      generateBtn.disabled = true;
+      generateBtn.textContent = "กำลังค้นหาลิงก์จริง...";
+      try {
+        destination = await resolveShortLink(destination);
+      } catch (e) {
+        errorMsg.textContent = "ไม่สามารถแปลงลิงก์ย่อได้ตอนนี้ ลองใหม่อีกครั้ง หรือเปิดลิงก์เองแล้วคัดลอก URL เต็มมาวางแทน";
+        errorMsg.classList.add('show');
+        generateBtn.disabled = false;
+        generateBtn.textContent = "สร้างลิงก์ Affiliate";
+        return;
+      }
+      generateBtn.disabled = false;
+      generateBtn.textContent = "สร้างลิงก์ Affiliate";
     }
 
+    const affLink = buildAffiliateLink(destination);
     resultLink.value = affLink;
+    openLinkBtn.href = affLink;
     resultBox.classList.add('show');
   });
 
