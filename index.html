@@ -158,8 +158,6 @@
 <script>
   const AFFILIATE_ID = "15352220332";
   const REDIRECT_DOMAIN = "s.shopee.co.th";
-
-  // ตัดเครื่องหมาย / ท้ายสุดออกเพื่อไม่ให้เกิด // ตอนต่อพารามิเตอร์
   const RESOLVER_ENDPOINT = "https://shopee-link-resolver.minikoong.workers.dev";
 
   const urlInput = document.getElementById('productUrl');
@@ -179,14 +177,23 @@
     return data.finalUrl;
   }
 
-  // ล้างพารามิเตอร์ติดตามเก่าออก เพื่อไม่ให้ตีกับ affiliate_id ของคุณ
   function cleanShopeeUrl(rawUrl) {
     try {
       const u = new URL(rawUrl);
+
+      // 1. ย่อลิงก์หน้าสินค้าให้เป็นรูปแบบมาตรฐาน /product/ร้าน/สินค้า (ลิงก์สั้นและสะอาด)
+      let m = u.pathname.match(/\/(?:product|opaanlp)\/(\d+)\/(\d+)\/?$/);
+      if (!m) m = u.pathname.match(/-i\.(\d+)\.(\d+)/);
+      if (m) {
+        return `https://shopee.co.th/product/${m[1]}/${m[2]}`;
+      }
+
+      // 2. หน้าอื่นๆ (เช่น หน้าค้นหา/หน้าร้าน) ลบเฉพาะพารามิเตอร์ติดตามเก่าและ __mobile__ ออก
       const paramsToRemove = [
         'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term',
         'aff_id', 'affiliate_id', 'sub_id', 'smtt', 'sp_atk', 'xptdk',
-        'uls_trackid', 'mmp_pid', 'gads_t_sig', 'is_from_login'
+        'uls_trackid', 'mmp_pid', 'gads_t_sig', 'is_from_login', '__mobile__',
+        'share_channel_code'
       ];
       paramsToRemove.forEach(p => u.searchParams.delete(p));
       return u.toString();
@@ -229,7 +236,6 @@
       return;
     }
 
-    // ดักจับทั้งลิงก์ย่อ shp.ee และ s.shopee.co.th
     const isShortLink = /(shp\.ee|s\.shopee\.co\.th)/i.test(destination);
 
     if (isShortLink) {
